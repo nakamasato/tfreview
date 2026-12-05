@@ -17,8 +17,25 @@ inputs:
     required: false
     default: .tfreview.yaml
   anthropic-api-key:
-    description: Anthropic API key
-    required: true
+    description: Anthropic API key. Omit it and set anthropic-federation-rule-id to authenticate with workload identity federation instead.
+    required: false
+    default: ""
+  anthropic-federation-rule-id:
+    description: "Anthropic federation rule ID (fdrl_...). Needs `id-token: write` on the job."
+    required: false
+    default: ""
+  anthropic-organization-id:
+    description: Anthropic organization ID. Required with anthropic-federation-rule-id.
+    required: false
+    default: ""
+  anthropic-service-account-id:
+    description: Anthropic service account ID (svac_...). Optional; the rule decides the account.
+    required: false
+    default: ""
+  anthropic-workspace-id:
+    description: Anthropic workspace ID (wrkspc_...). Required when the federation rule covers more than one workspace.
+    required: false
+    default: ""
   github-token:
     description: Token with pull-requests:write and issues:write
     required: false
@@ -126,6 +143,38 @@ runs:
         path: ${{ runner.temp }}/tfreview-state
         key: tfreview-state-${{ github.event.pull_request.number }}-${{ github.run_id }}
         restore-keys: tfreview-state-${{ github.event.pull_request.number }}-
+
+    - name: Authenticate with Anthropic (workload identity)
+      if: inputs.anthropic-federation-rule-id != ''
+      shell: bash
+      env:
+        RULE_ID: ${{ inputs.anthropic-federation-rule-id }}
+        ORG_ID: ${{ inputs.anthropic-organization-id }}
+        SERVICE_ACCOUNT_ID: ${{ inputs.anthropic-service-account-id }}
+        WORKSPACE_ID: ${{ inputs.anthropic-workspace-id }}
+      run: |
+        set -euo pipefail
+        if [ -z "$ORG_ID" ]; then
+          echo "::error::anthropic-organization-id is required with anthropic-federation-rule-id"; exit 2
+        fi
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::error::no OIDC token available; grant id-token: write to the job"; exit 2
+        fi
+        umask 077
+        file="$RUNNER_TEMP/anthropic-identity-token"
+        curl -sSfL -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$file"
+        echo "::add-mask::$(cat "$file")"
+        # Only set the variables that are non-empty: the SDK treats a set-but-empty
+        # ANTHROPIC_FEDERATION_RULE_ID / ORGANIZATION_ID as a partial configuration.
+        {
+          echo "ANTHROPIC_FEDERATION_RULE_ID=$RULE_ID"
+          echo "ANTHROPIC_ORGANIZATION_ID=$ORG_ID"
+          echo "ANTHROPIC_IDENTITY_TOKEN_FILE=$file"
+          [ -n "$SERVICE_ACCOUNT_ID" ] && echo "ANTHROPIC_SERVICE_ACCOUNT_ID=$SERVICE_ACCOUNT_ID"
+          [ -n "$WORKSPACE_ID" ] && echo "ANTHROPIC_WORKSPACE_ID=$WORKSPACE_ID"
+        } >> "$GITHUB_ENV"
+        exit 0
 
     - name: Review
       id: review

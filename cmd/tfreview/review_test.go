@@ -243,3 +243,18 @@ func TestReviewWarnsWhenAnthropicKeyMissing(t *testing.T) {
 	require.NoError(t, readErr)
 	require.Equal(t, "tfreview:unknown\n", string(label))
 }
+
+func TestMissingKeyAcceptsWorkloadIdentity(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("ANTHROPIC_FEDERATION_RULE_ID", "fdrl_test")
+	t.Setenv("ANTHROPIC_ORGANIZATION_ID", "org-test")
+	t.Setenv("ANTHROPIC_IDENTITY_TOKEN_FILE", "")
+	t.Setenv("ANTHROPIC_IDENTITY_TOKEN", "")
+
+	_, ok := missingKey("anthropic")
+	require.False(t, ok, "no identity token yet")
+
+	t.Setenv("ANTHROPIC_IDENTITY_TOKEN_FILE", "/tmp/jwt")
+	_, ok = missingKey("anthropic")
+	require.True(t, ok)
+}
