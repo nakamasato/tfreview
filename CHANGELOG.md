@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/nakamasato/tfreview/compare/v0.2.5...v0.2.6) (2026-12-05)
+
+
+### Features
+
+* support Anthropic workload identity federation ([#39](https://github.com/nakamasato/tfreview/issues/39)) ([5c2d16e](https://github.com/nakamasato/tfreview/commit/5c2d16eece7a5bd4e0da50d598c2d732b73a319d))
+
 ## [0.2.5](https://github.com/nakamasato/tfreview/compare/v0.2.4...v0.2.5) (2026-10-24)
 
 
