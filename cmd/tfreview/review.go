@@ -339,5 +339,12 @@ func missingKey(provider string) (string, bool) {
 	if env == "" || os.Getenv(env) != "" {
 		return "", true
 	}
+	// The SDK exchanges an identity token for an access token when these are all set,
+	// so an API key is not needed.
+	if provider == "anthropic" && os.Getenv("ANTHROPIC_FEDERATION_RULE_ID") != "" &&
+		os.Getenv("ANTHROPIC_ORGANIZATION_ID") != "" &&
+		(os.Getenv("ANTHROPIC_IDENTITY_TOKEN_FILE") != "" || os.Getenv("ANTHROPIC_IDENTITY_TOKEN") != "") {
+		return "", true
+	}
 	return env, false
 }

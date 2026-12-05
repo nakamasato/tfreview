@@ -39,6 +39,36 @@ Alternatively, set `plan-json` to a glob of files already processed by
 `tfreview extract`; the two inputs are mutually exclusive. The `version` input
 selects a tfreview release and defaults to the action ref.
 
+### Workload identity federation
+
+Instead of an API key, the action can exchange the job's GitHub OIDC token for a
+short-lived Anthropic access token. Create an issuer, service account, and
+federation rule in the Anthropic Console first, then grant `id-token: write`
+and pass the IDs:
+
+```yaml
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+  issues: write
+
+steps:
+  - uses: nakamasato/tfreview@v0
+    with:
+      show-json: plan.json
+      anthropic-federation-rule-id: fdrl_...
+      anthropic-organization-id: <organization-uuid>
+      anthropic-workspace-id: wrkspc_... # required when the rule covers several workspaces
+```
+
+`anthropic-service-account-id` is optional because the rule decides the account.
+An API key takes precedence over federation, so leave `anthropic-api-key` unset.
+
+The CLI uses the same `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
+`ANTHROPIC_IDENTITY_TOKEN_FILE` (or `ANTHROPIC_IDENTITY_TOKEN`), and optional
+`ANTHROPIC_SERVICE_ACCOUNT_ID` / `ANTHROPIC_WORKSPACE_ID` variables.
+
 The action uses built-in checks when `.tfreview.yaml` is absent. Its outputs
 are `score`, `label`, `incomplete`, and `out-dir`. It uploads the reduced plan
 as the `tfreview-plan` artifact for seven days.
