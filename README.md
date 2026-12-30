@@ -39,7 +39,7 @@ in [How tfreview works](docs/how-it-works.md).
   same verdicts, and one comment (replaced in place) plus one `tfreview:*`
   label carry the result. Monorepos and multi-environment layouts are judged
   together; the most dangerous target wins.
-- **Rules should come from past mistakes.** The `tfreview-rules` skill mines a
+- **Rules should come from past mistakes.** The `refine-rules` skill mines a
   repository's failed applies, reverts, and fix-up PRs and turns them into
   checkpoints per resource type.
 
@@ -56,6 +56,18 @@ or install with Go:
 ```sh
 go install github.com/nakamasato/tfreview/cmd/tfreview@latest
 ```
+
+### Claude Code plugin
+
+The `refine-rules` skill is distributed as a Claude Code plugin:
+
+```
+/plugin marketplace add nakamasato/tfreview
+/plugin install tfreview@tfreview
+```
+
+Then run `/tfreview:refine-rules` in a repository that uses tfreview to extend
+and improve its `.tfreview.yaml`.
 
 ## Quick start
 
