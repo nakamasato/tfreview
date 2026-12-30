@@ -78,7 +78,7 @@ func (v View) LightReview() string {
 
 func (v View) DeepReview() string {
 	r := v.Result
-	if !r.hasReviewPhases() || !(r.DeepEnabled || r.DeepUsage.Calls > 0) {
+	if !r.hasReviewPhases() || (!r.DeepEnabled && r.DeepUsage.Calls == 0) {
 		return ""
 	}
 	var b strings.Builder
