@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.7](https://github.com/nakamasato/tfreview/compare/v0.2.6...v0.2.7) (2026-12-30)
+
+
+### Features
+
+* customize the PR comment and approval review with templates ([#43](https://github.com/nakamasato/tfreview/issues/43)) ([e43c3f4](https://github.com/nakamasato/tfreview/commit/e43c3f43a167839de577f77babbfcea71d825e90))
+
+
+### Bug Fixes
+
+* make the approval review body state what was evaluated ([#41](https://github.com/nakamasato/tfreview/issues/41)) ([f6e9983](https://github.com/nakamasato/tfreview/commit/f6e99835ca2cabdca59e16cc6ec3a2d8fd25dcce))
+
 ## [0.2.6](https://github.com/nakamasato/tfreview/compare/v0.2.5...v0.2.6) (2026-12-05)
 
 
