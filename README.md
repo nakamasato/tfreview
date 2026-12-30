@@ -39,7 +39,7 @@ in [How tfreview works](docs/how-it-works.md).
   same verdicts, and one comment (replaced in place) plus one `tfreview:*`
   label carry the result. Monorepos and multi-environment layouts are judged
   together; the most dangerous target wins.
-- **Rules should come from past mistakes.** The `tfreview-rules` skill mines a
+- **Rules should come from past mistakes.** The `refine-rules` skill mines a
   repository's failed applies, reverts, and fix-up PRs and turns them into
   checkpoints per resource type.
 
@@ -70,6 +70,23 @@ tfreview review --plan default.json
 To review pull requests in CI, add the
 [GitHub Action](https://github.com/nakamasato/tfreview) to a workflow and
 provide an LLM API key. The action can also fail a check at a chosen severity.
+
+### Update .tfreview.yaml with Claude skill
+
+The `refine-rules` skill reads a repository's failed applies, reverts, and
+fix-up PRs and turns them into checkpoints in `.tfreview.yaml`. Run it in a
+repository that already uses tfreview, and again as new incidents accumulate, to
+keep improving its rules. It reports what it found and asks for approval before
+it writes the file.
+
+Install it as a Claude Code plugin:
+
+```
+/plugin marketplace add nakamasato/tfreview
+/plugin install tfreview@tfreview
+```
+
+Then run `/tfreview:refine-rules` in the repository.
 
 ## Docs
 

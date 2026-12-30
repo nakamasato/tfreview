@@ -1,0 +1,15 @@
+{
+  "name": "tfreview",
+  "description": "Mine a Terraform repository history (failed applies, reverts, fix-up PRs) into tfreview checkpoints for .tfreview.yaml.",
+  "author": {
+    "name": "nakamasato"
+  },
+  "homepage": "https://github.com/nakamasato/tfreview",
+  "repository": "https://github.com/nakamasato/tfreview",
+  "license": "MIT",
+  "keywords": [
+    "terraform",
+    "review",
+    "tfreview"
+  ]
+}

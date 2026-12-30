@@ -1,0 +1,14 @@
+{
+  "name": "tfreview",
+  "owner": {
+    "name": "nakamasato"
+  },
+  "plugins": [
+    {
+      "name": "tfreview",
+      "source": "./",
+      "description": "Skills for tfreview: derive .tfreview.yaml checkpoints from a repository's own Terraform history."
+    }
+  ],
+  "description": "Claude Code plugin for tfreview."
+}

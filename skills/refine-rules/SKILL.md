@@ -1,10 +1,10 @@
 ---
-name: tfreview-rules
+name: refine-rules
 description: Use when creating or extending a repository's .tfreview.yaml from its own Terraform history — failed applies, reverts, fix-up PRs, PR descriptions — or when asked to add tfreview checkpoints for a resource type.
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, WebFetch, WebSearch
 ---
 
-# tfreview-rules
+# refine-rules
 
 Turn what already went wrong (or was deliberately avoided) in a Terraform repository into
 `checkpoints_for_resource` entries that tfreview can judge from a plan.
