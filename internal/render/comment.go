@@ -7,6 +7,7 @@ import (
 
 	"github.com/nakamasato/tfreview/internal/llm"
 	"github.com/nakamasato/tfreview/internal/model"
+	"github.com/nakamasato/tfreview/internal/plan"
 )
 
 const (
@@ -15,6 +16,44 @@ const (
 )
 
 var severityEmoji = map[model.Severity]string{model.SeverityNone: "🟢", model.SeverityMedium: "🟡", model.SeverityHigh: "🔴", model.SeverityCritical: "🔴"}
+
+// ApproveBody is the text of the approving review. It states what was actually
+// evaluated, so a reader of the PR timeline can tell a real pass from an empty one.
+func ApproveBody(r *Result) string {
+	if r.NoChanges {
+		return "🟢 tfreview: no risk found\n\nNo changes in any target, so nothing needed review."
+	}
+	checks := 0
+	for _, c := range r.Categories {
+		checks += len(c.Checks)
+	}
+	var sum plan.Counts
+	for _, tr := range r.Targets {
+		sum.Add += tr.Counts.Add
+		sum.Change += tr.Counts.Change
+		sum.Destroy += tr.Counts.Destroy
+		sum.Replace += tr.Counts.Replace
+		sum.Import += tr.Counts.Import
+	}
+	var changes []string
+	for _, p := range []struct {
+		n     int
+		label string
+	}{{sum.Add, "add"}, {sum.Change, "change"}, {sum.Destroy, "destroy"}, {sum.Replace, "replace"}, {sum.Import, "import"}} {
+		if p.n > 0 {
+			changes = append(changes, fmt.Sprintf("%d to %s", p.n, p.label))
+		}
+	}
+	return fmt.Sprintf("🟢 tfreview: no risk found\n\n%s across %s (%s) matched no risk criteria. Details are in the tfreview comment.",
+		plural(checks, "check"), plural(len(r.Targets), "target"), strings.Join(changes, ", "))
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
 
 func Comment(r *Result) string {
 	s := t(r.Language)

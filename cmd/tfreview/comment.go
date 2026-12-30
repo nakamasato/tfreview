@@ -43,7 +43,7 @@ func newCommentCmd() *cobra.Command {
 				return fmt.Errorf("post comment: %w", err)
 			}
 			if approve && result.Clear() {
-				if err := client.Approve(cmd.Context(), pr, result.HeadSHA); err != nil {
+				if err := client.Approve(cmd.Context(), pr, result.HeadSHA, render.ApproveBody(result)); err != nil {
 					return fmt.Errorf("approve: %w", err)
 				}
 			}

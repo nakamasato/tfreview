@@ -263,3 +263,16 @@ func TestFooterOmitsAnAbsentSecondPass(t *testing.T) {
 	footer := body[strings.Index(body, "<sub>"):]
 	require.Equal(t, 1, strings.Count(footer, " calls "), footer)
 }
+
+func TestApproveBody(t *testing.T) {
+	r := &Result{
+		Categories: []CategoryResult{{Checks: make([]CheckResult, 3)}, {Checks: make([]CheckResult, 2)}},
+		Targets: []TargetResult{
+			{Target: "prod", Counts: plan.Counts{Add: 2, Change: 1}},
+			{Target: "stg", Counts: plan.Counts{Add: 1}},
+		},
+	}
+	require.Equal(t, "🟢 tfreview: no risk found\n\n5 checks across 2 targets (3 to add, 1 to change) matched no risk criteria. Details are in the tfreview comment.", ApproveBody(r))
+
+	require.Contains(t, ApproveBody(&Result{NoChanges: true}), "No changes in any target")
+}
