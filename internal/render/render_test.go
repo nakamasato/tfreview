@@ -272,7 +272,42 @@ func TestApproveBody(t *testing.T) {
 			{Target: "stg", Counts: plan.Counts{Add: 1}},
 		},
 	}
-	require.Equal(t, "🟢 tfreview: no risk found\n\n5 checks across 2 targets (3 to add, 1 to change) matched no risk criteria. Details are in the tfreview comment.", ApproveBody(r))
+	got, err := RenderApprove(r, "")
+	require.NoError(t, err)
+	require.Equal(t, "🟢 tfreview: no risk found\n\n5 checks across 2 targets (3 to add, 1 to change) matched no risk criteria. Details are in the tfreview comment.", got)
 
-	require.Contains(t, ApproveBody(&Result{NoChanges: true}), "No changes in any target")
+	got, err = RenderApprove(&Result{NoChanges: true}, "")
+	require.NoError(t, err)
+	require.Contains(t, got, "No changes in any target")
+}
+
+func TestRenderCommentCustomTemplate(t *testing.T) {
+	c, out, meta := fixture(t, "en")
+	r := Build(c, out, meta)
+	body, err := RenderComment(r, "Risk is {{.Score}} ({{plural (len .Targets) \"target\"}})\n{{.CheckTable}}<!-- tfreview:end -->")
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(body, Begin+"\n"))
+	require.True(t, strings.HasSuffix(body, End+"\n"))
+	require.Contains(t, body, "Risk is critical (2 targets)")
+	require.Contains(t, body, "| delete-or-replace |")
+	// A marker the template writes itself must not close the block early.
+	require.Equal(t, 1, strings.Count(body, End))
+}
+
+func TestRenderTemplateErrors(t *testing.T) {
+	c, out, meta := fixture(t, "en")
+	r := Build(c, out, meta)
+	for name, src := range map[string]string{"parse": "{{", "unknown field": "{{.Nope}}"} {
+		_, err := RenderComment(r, src)
+		require.ErrorContains(t, err, "comment template", name)
+		_, err = RenderApprove(r, src)
+		require.ErrorContains(t, err, "approve template", name)
+	}
+}
+
+func TestRenderApproveCustomTemplate(t *testing.T) {
+	r := &Result{HeadSHA: "abc", Targets: []TargetResult{{Target: "prod"}}}
+	got, err := RenderApprove(r, "reviewed {{.HeadSHA}} in {{len .Targets}} target\n")
+	require.NoError(t, err)
+	require.Equal(t, "reviewed abc in 1 target", got)
 }

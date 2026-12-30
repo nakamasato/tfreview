@@ -6,8 +6,10 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -60,8 +62,20 @@ type Jev struct {
 	Concurrency   int `yaml:"concurrency"`
 }
 
+// Comment customizes the PR comment and the approving review. The *File fields
+// name Go text/template files relative to the config file's directory; Load
+// reads them into Template and ApproveTemplate. Empty means the built-in text.
+type Comment struct {
+	TemplateFile        string `yaml:"template_file"`
+	ApproveTemplateFile string `yaml:"approve_template_file"`
+
+	Template        string `yaml:"-"`
+	ApproveTemplate string `yaml:"-"`
+}
+
 type Config struct {
 	Language    string
+	Comment     Comment
 	LLM         LLM
 	Aspects     []model.Aspect
 	Checkpoints map[string][]model.Checkpoint
@@ -99,6 +113,7 @@ type rawCheckpoint struct {
 
 type rawConfig struct {
 	Language    string                     `yaml:"language"`
+	Comment     Comment                    `yaml:"comment"`
 	LLM         LLM                        `yaml:"llm"`
 	Aspects     *[]rawAspect               `yaml:"aspects"`
 	Categories  *[]rawAspect               `yaml:"categories"` // legacy
@@ -110,7 +125,56 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(b)
+	c, err := Parse(b)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.loadTemplates(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+const maxTemplateBytes = 64 << 10
+
+// loadTemplates reads the template files through an os.Root, so neither "..", an
+// absolute path nor a symlink can reach a file outside the config's directory.
+// The config comes from the PR branch, and whatever the template file holds ends
+// up in a PR comment, so a path to a runner file must not be readable this way.
+// Errors are *Error (not wrapped) so a missing template is not mistaken for a
+// missing config, which loadConfig would answer with the built-in defaults.
+func (c *Config) loadTemplates(dir string) error {
+	if c.Comment.TemplateFile == "" && c.Comment.ApproveTemplateFile == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return errorf("comment: %v", err)
+	}
+	defer func() { _ = root.Close() }()
+	read := func(key, name string, dst *string) error {
+		if name == "" {
+			return nil
+		}
+		f, err := root.Open(name)
+		if err != nil {
+			return errorf("%s: %v", key, err)
+		}
+		defer func() { _ = f.Close() }()
+		b, err := io.ReadAll(io.LimitReader(f, maxTemplateBytes+1))
+		if err != nil {
+			return errorf("%s: %v", key, err)
+		}
+		if len(b) > maxTemplateBytes {
+			return errorf("%s: %s is larger than %d bytes", key, name, maxTemplateBytes)
+		}
+		*dst = string(b)
+		return nil
+	}
+	if err := read("comment.template_file", c.Comment.TemplateFile, &c.Comment.Template); err != nil {
+		return err
+	}
+	return read("comment.approve_template_file", c.Comment.ApproveTemplateFile, &c.Comment.ApproveTemplate)
 }
 
 func Parse(raw []byte) (*Config, error) {
@@ -134,7 +198,13 @@ func Parse(raw []byte) (*Config, error) {
 		digestInput = append(append([]byte{}, raw...), defaultYAML...)
 	}
 
-	c := &Config{Language: rc.Language, LLM: rc.LLM}
+	for _, f := range [][2]string{{"comment.template_file", rc.Comment.TemplateFile}, {"comment.approve_template_file", rc.Comment.ApproveTemplateFile}} {
+		if f[1] != "" && !filepath.IsLocal(f[1]) {
+			return nil, errorf("%s: %q must be a relative path inside the config file's directory", f[0], f[1])
+		}
+	}
+
+	c := &Config{Language: rc.Language, Comment: rc.Comment, LLM: rc.LLM}
 	if c.Language == "" {
 		c.Language = "en"
 	}

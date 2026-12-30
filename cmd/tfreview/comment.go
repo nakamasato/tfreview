@@ -24,7 +24,7 @@ func githubClient(repoFlag string) (*github.Client, error) {
 }
 
 func newCommentCmd() *cobra.Command {
-	var resultPath, repo string
+	var resultPath, repo, configPath string
 	var pr int
 	var noLabel, approve bool
 	cmd := &cobra.Command{
@@ -35,15 +35,27 @@ func newCommentCmd() *cobra.Command {
 			if err != nil {
 				return &exitError{code: 2, msg: "read result: " + err.Error()}
 			}
+			cfg, err := loadConfig(configPath)
+			if err != nil {
+				return err
+			}
+			body, err := render.RenderComment(result, cfg.Comment.Template)
+			if err != nil {
+				return &exitError{code: 2, msg: err.Error()}
+			}
+			approval, err := render.RenderApprove(result, cfg.Comment.ApproveTemplate)
+			if err != nil {
+				return &exitError{code: 2, msg: err.Error()}
+			}
 			client, err := githubClient(repo)
 			if err != nil {
 				return err
 			}
-			if err := client.UpsertComment(cmd.Context(), pr, render.Comment(result)); err != nil {
+			if err := client.UpsertComment(cmd.Context(), pr, body); err != nil {
 				return fmt.Errorf("post comment: %w", err)
 			}
 			if approve && result.Clear() {
-				if err := client.Approve(cmd.Context(), pr, result.HeadSHA, render.ApproveBody(result)); err != nil {
+				if err := client.Approve(cmd.Context(), pr, result.HeadSHA, approval); err != nil {
 					return fmt.Errorf("approve: %w", err)
 				}
 			}
@@ -64,6 +76,7 @@ func newCommentCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&resultPath, "result", "tfreview-out/result.json", "result.json from `tfreview review`")
 	cmd.Flags().IntVar(&pr, "pr", 0, "pull request number")
+	cmd.Flags().StringVar(&configPath, "config", ".tfreview.yaml", "config path (read only for comment.template_file and comment.approve_template_file)")
 	cmd.Flags().StringVar(&repo, "repo", "", "owner/name (default: GITHUB_REPOSITORY, then the git origin remote)")
 	cmd.Flags().BoolVar(&noLabel, "no-label", false, "do not touch labels")
 	cmd.Flags().BoolVar(&approve, "approve", false, "approve the PR when every check is clear (needs pull-requests: write)")

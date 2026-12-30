@@ -94,6 +94,27 @@ func TestReviewEndToEndWithMock(t *testing.T) {
 	require.FileExists(t, filepath.Join(outDir, "state.json"))
 }
 
+func TestReviewRendersCommentWithConfigTemplate(t *testing.T) {
+	dir := t.TempDir()
+	p := extractFixture(t, dir, "prd")
+	cfg := writeCfg(t, dir, mockCfg+"\ncomment:\n  template_file: c.tmpl\n")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "c.tmpl"), []byte("{{.Heading}}{{.Badges}}{{.CategoryTable}}{{.Meta -}}"), 0o600))
+	t.Setenv("TFREVIEW_ALLOW_MOCK", "1")
+	t.Setenv("TFREVIEW_MOCK_ANSWERS", `{"prd":[{"check_id":"delete-or-replace","verdict":"hit","reason":"db"},{"check_id":"llm-only","verdict":"miss","reason":"ok"}]}`)
+	outDir := filepath.Join(dir, "out")
+
+	require.NoError(t, run(t, "review", "--plan", p, "--config", cfg, "--out-dir", outDir, "--head-sha", "abc1234", "--repo", "o/r"))
+
+	comment, _ := os.ReadFile(filepath.Join(outDir, "comment.md"))
+	require.Contains(t, string(comment), "Risk: critical")
+	require.Contains(t, string(comment), "| Category |")
+	require.NotContains(t, string(comment), "<details>")
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "c.tmpl"), []byte("{{.Nope}}"), 0o600))
+	err := run(t, "review", "--plan", p, "--config", cfg, "--out-dir", filepath.Join(dir, "out2"))
+	require.Equal(t, 2, exitCode(err))
+}
+
 func TestReviewFailOn(t *testing.T) {
 	dir := t.TempDir()
 	p := extractFixture(t, dir, "prd")

@@ -216,10 +216,11 @@ runs:
         OUT: ${{ steps.review.outputs.out-dir }}
         PR: ${{ github.event.pull_request.number }}
         APPROVE: ${{ inputs.approve }}
+        CONFIG: ${{ inputs.config }}
       run: |
         approve=""
         [ "$APPROVE" = "true" ] && approve="--approve"
-        tfreview comment --result "$OUT/result.json" --pr "$PR" --repo "$GITHUB_REPOSITORY" $approve
+        tfreview comment --result "$OUT/result.json" --pr "$PR" --repo "$GITHUB_REPOSITORY" --config "$CONFIG" $approve
 
     - name: Save state
       if: github.event_name == 'pull_request' && steps.review.outputs.out-dir != ''
