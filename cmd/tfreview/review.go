@@ -122,7 +122,7 @@ func newReviewCmd() *cobra.Command {
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
 			}
-			if err := result.Save(filepath.Join(outDir, "result.json")); err != nil {
+			if err := render.SaveResult(result, filepath.Join(outDir, "result.json")); err != nil {
 				return err
 			}
 			if err := os.WriteFile(filepath.Join(outDir, "comment.md"), []byte(comment), 0o644); err != nil {

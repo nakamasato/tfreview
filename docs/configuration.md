@@ -140,9 +140,11 @@ comment:
   approve_template_file: .tfreview/approve.tmpl # the body of the approving review (`--approve`)
 ```
 
-Paths are relative to the directory of the config file. Absolute paths, `..`
-and symlinks that leave that directory are rejected, and a file must be at most
-64 KiB. A template that does not parse or refers to an unknown field fails the
+Paths are relative to the directory of the config file and must end in
+`.tmpl`. Absolute paths, `..`, symlinks and anything that is not a regular file
+are rejected, and a file must be at most 64 KiB. The `.tmpl` rule keeps files
+the job generated in the same directory, such as a plan JSON, from being posted
+to the PR. A template that does not parse or refers to an unknown field fails the
 command with exit code 2; tfreview does not fall back to the built-in text.
 `tfreview review` (for `comment.md`) and `tfreview comment` both read the config,
 so pass the same `--config` to both. The action does this.

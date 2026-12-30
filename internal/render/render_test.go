@@ -216,7 +216,7 @@ func TestResultSaveLoad(t *testing.T) {
 	c, out, meta := fixture(t, "en")
 	r := Build(c, out, meta)
 	p := filepath.Join(t.TempDir(), "result.json")
-	require.NoError(t, r.Save(p))
+	require.NoError(t, SaveResult(r, p))
 	got, err := LoadResult(p)
 	require.NoError(t, err)
 	require.Equal(t, r, got)
@@ -310,4 +310,25 @@ func TestRenderApproveCustomTemplate(t *testing.T) {
 	got, err := RenderApprove(r, "reviewed {{.HeadSHA}} in {{len .Targets}} target\n")
 	require.NoError(t, err)
 	require.Equal(t, "reviewed abc in 1 target", got)
+}
+
+// Templates come from the PR branch, so rendering must not be able to write
+// files or change the result it renders.
+func TestTemplateCannotHaveSideEffects(t *testing.T) {
+	c, out, meta := fixture(t, "en")
+	r := Build(c, out, meta)
+	target := filepath.Join(t.TempDir(), "pwned.json")
+
+	_, err := RenderComment(r, "{{.Save \""+filepath.ToSlash(target)+"\"}}")
+	require.Error(t, err)
+	_, err = RenderApprove(r, "{{.Save \""+filepath.ToSlash(target)+"\"}}")
+	require.Error(t, err)
+	require.NoFileExists(t, target)
+
+	// text/template refuses methods without a return value, which is what keeps
+	// a mutator such as llm.Usage.Add out of reach.
+	before := r.Usage
+	_, err = RenderComment(r, "{{.Usage.Add .Usage}}")
+	require.Error(t, err)
+	require.Equal(t, before, r.Usage)
 }

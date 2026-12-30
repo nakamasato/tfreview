@@ -40,7 +40,7 @@ func writeResult(t *testing.T) string {
 	t.Helper()
 	r := &render.Result{Score: "high", Label: "tfreview:high", Language: "en", HeadSHA: "abc", JudgedAt: "2026-09-02T00:00:00Z"}
 	p := filepath.Join(t.TempDir(), "result.json")
-	require.NoError(t, r.Save(p))
+	require.NoError(t, render.SaveResult(r, p))
 	return p
 }
 
@@ -275,7 +275,7 @@ func zipBytes(t *testing.T, files map[string]string) []byte {
 func TestCommentApproveOnlyWhenClear(t *testing.T) {
 	save := func(r *render.Result) string {
 		p := filepath.Join(t.TempDir(), "result.json")
-		require.NoError(t, r.Save(p))
+		require.NoError(t, render.SaveResult(r, p))
 		return p
 	}
 	stub := func() *[]string {
@@ -318,7 +318,7 @@ func TestCommentUsesConfigTemplates(t *testing.T) {
 
 	clear := &render.Result{Score: "none", Label: "tfreview:none", Language: "en", HeadSHA: "abc", JudgedAt: "2026-09-02T00:00:00Z"}
 	p := filepath.Join(t.TempDir(), "result.json")
-	require.NoError(t, clear.Save(p))
+	require.NoError(t, render.SaveResult(clear, p))
 
 	bodies := map[string]string{}
 	stubGitHub(t, func(w http.ResponseWriter, r *http.Request) {

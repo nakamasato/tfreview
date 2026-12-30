@@ -156,6 +156,13 @@ func (c *Config) loadTemplates(dir string) error {
 		if name == "" {
 			return nil
 		}
+		// Lstat does not follow the last component, so a .tmpl symlink that points
+		// at another workspace file is refused rather than followed.
+		if fi, err := root.Lstat(name); err != nil {
+			return errorf("%s: %v", key, err)
+		} else if !fi.Mode().IsRegular() {
+			return errorf("%s: %q must be a regular file, not a symlink or directory", key, name)
+		}
 		f, err := root.Open(name)
 		if err != nil {
 			return errorf("%s: %v", key, err)
@@ -199,8 +206,17 @@ func Parse(raw []byte) (*Config, error) {
 	}
 
 	for _, f := range [][2]string{{"comment.template_file", rc.Comment.TemplateFile}, {"comment.approve_template_file", rc.Comment.ApproveTemplateFile}} {
-		if f[1] != "" && !filepath.IsLocal(f[1]) {
+		if f[1] == "" {
+			continue
+		}
+		if !filepath.IsLocal(f[1]) {
 			return nil, errorf("%s: %q must be a relative path inside the config file's directory", f[0], f[1])
+		}
+		// The config directory is usually the whole workspace, which also holds
+		// files the job generated (a plan JSON, credentials). Any such file that
+		// parses as a template would be posted to the PR, so only .tmpl is read.
+		if filepath.Ext(f[1]) != ".tmpl" {
+			return nil, errorf("%s: %q must have the .tmpl extension", f[0], f[1])
 		}
 	}
 

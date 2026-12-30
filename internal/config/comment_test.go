@@ -40,13 +40,13 @@ func TestLoadCommentTemplatesDefaultToBuiltin(t *testing.T) {
 }
 
 func TestCommentTemplatePathMustStayInsideConfigDir(t *testing.T) {
-	outside := writeFiles(t, map[string]string{"secret.txt": "do not publish"})
+	outside := writeFiles(t, map[string]string{"secret.tmpl": "do not publish"})
 	dir := writeFiles(t, nil)
-	require.NoError(t, os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(dir, "link.tmpl")))
+	require.NoError(t, os.Symlink(filepath.Join(outside, "secret.tmpl"), filepath.Join(dir, "link.tmpl")))
 
 	for name, path := range map[string]string{
-		"absolute": filepath.Join(outside, "secret.txt"),
-		"parent":   "../" + filepath.Base(outside) + "/secret.txt",
+		"absolute": filepath.Join(outside, "secret.tmpl"),
+		"parent":   "../" + filepath.Base(outside) + "/secret.tmpl",
 		"symlink":  "link.tmpl",
 	} {
 		cfgPath := filepath.Join(dir, ".tfreview.yaml")
@@ -75,4 +75,30 @@ func TestCommentTemplateSizeLimit(t *testing.T) {
 	})
 	_, err := Load(filepath.Join(dir, ".tfreview.yaml"))
 	require.ErrorContains(t, err, "larger than")
+}
+
+// The config directory is normally the workspace, which holds files the job
+// generated. A plan JSON with no "{{" is a valid template, so naming it would
+// post the raw plan (including "before") to the PR.
+func TestCommentTemplateCannotReadWorkspaceFiles(t *testing.T) {
+	dir := writeFiles(t, map[string]string{"plan.json": `{"before": {"password": "s3cret"}}`})
+	require.NoError(t, os.Symlink("plan.json", filepath.Join(dir, "x.tmpl")))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "d.tmpl"), 0o700))
+	cfgPath := filepath.Join(dir, ".tfreview.yaml")
+
+	for name, path := range map[string]string{
+		"wrong extension":   "plan.json",
+		"in-dir symlink":    "x.tmpl",
+		"directory":         "d.tmpl",
+		"no extension":      "plan",
+		"upper-case suffix": "plan.TMPL",
+	} {
+		for _, key := range []string{"template_file", "approve_template_file"} {
+			require.NoError(t, os.WriteFile(cfgPath, []byte("comment:\n  "+key+": "+path+"\n"), 0o600))
+			cfg, err := Load(cfgPath)
+			require.Error(t, err, name+" "+key)
+			require.Nil(t, cfg)
+			require.NotContains(t, err.Error(), "s3cret", name)
+		}
+	}
 }

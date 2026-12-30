@@ -169,7 +169,9 @@ func phaseChecks(verdicts map[string]model.Verdict) []PhaseCheck {
 	return checks
 }
 
-func (r *Result) Save(path string) error {
+// SaveResult is a function, not a method, on purpose: methods of Result are
+// reachable from user templates, and writing a file must not be among them.
+func SaveResult(r *Result, path string) error {
 	b, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err
