@@ -104,6 +104,9 @@ pinned to the reviewed commit and is never withdrawn by tfreview; enable
 "Dismiss stale pull request approvals" in branch protection so a later push
 needs a fresh review.
 
+`--config` (default `.tfreview.yaml`) is read only for the comment and approval
+templates; see [Customizing the comment](configuration.md#customizing-the-comment).
+
 `--repo` defaults to `GITHUB_REPOSITORY`, then the current directory's GitHub
 `origin` remote. Set `GITHUB_TOKEN` for authentication.
 

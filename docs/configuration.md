@@ -128,5 +128,55 @@ See [`examples/aws.yaml`](../examples/aws.yaml) and
 points. Set `language: ja` for Japanese fixed comment text and judging
 instructions.
 
+## Customizing the comment
+
+The PR comment and the approving review are rendered from
+[Go `text/template`](https://pkg.go.dev/text/template) files. Both are optional;
+without them tfreview uses its built-in text.
+
+```yaml
+comment:
+  template_file: .tfreview/comment.tmpl # the PR comment
+  approve_template_file: .tfreview/approve.tmpl # the body of the approving review (`--approve`)
+```
+
+Paths are relative to the directory of the config file and must end in
+`.tmpl`. Absolute paths, `..`, symlinks and anything that is not a regular file
+are rejected, and a file must be at most 64 KiB. The `.tmpl` rule keeps files
+the job generated in the same directory, such as a plan JSON, from being posted
+to the PR. A template that does not parse or refers to an unknown field fails the
+command with exit code 2; tfreview does not fall back to the built-in text.
+`tfreview review` (for `comment.md`) and `tfreview comment` both read the config,
+so pass the same `--config` to both. The action does this.
+
+A template can use every field of `result.json` (`.Score`, `.Label`, `.Categories`,
+`.Targets`, `.HeadSHA`, …), the localized fixed texts as `.T` (`.T.Checks`, …),
+and `plural`. The built-in sections are available as blocks, each ending with
+the blank line the next one expects and empty when it does not apply:
+
+| Block | Content |
+| --- | --- |
+| `.Heading` | `## 🔴 Risk: critical` |
+| `.Badges` | shields.io badges |
+| `.CategoryTable` | hits per category |
+| `.LightReview`, `.DeepReview` | per-phase details |
+| `.CheckTable` | every check with its verdict and reason |
+| `.TargetTable` | plan counts per target |
+| `.ConfigLink` | link to the config file |
+| `.Cost` | token usage and estimated cost |
+| `.Meta` | review time and commit |
+
+The approving review also has `.CheckCount` and `.Changes` (for example
+`3 to add, 1 to change`).
+
+tfreview closes the rendered comment between its `<!-- tfreview:begin -->` and
+`<!-- tfreview:end -->` markers itself, which is how it finds the comment again
+on the next push, and it escapes any HTML comment the template writes. A short
+comment that keeps only the summary:
+
+```gotemplate
+{{.Heading}}{{.Badges}}{{.CategoryTable}}{{.Meta -}}
+```
+
 Use `llm.light_check.provider: mock` only for tests. It requires `TFREVIEW_ALLOW_MOCK=1`
 as an additional safeguard.

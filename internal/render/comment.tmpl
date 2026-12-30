@@ -1,0 +1,23 @@
+{{.Heading -}}
+{{if .NoPlans -}}
+{{.T.NoPlans}}
+
+{{.Meta -}}
+{{else -}}
+{{.Badges -}}
+{{if .NoChanges -}}
+{{.T.NoChanges}}
+
+{{.TargetTable -}}
+{{.Meta -}}
+{{else -}}
+{{.CategoryTable -}}
+{{.LightReview -}}
+{{.DeepReview -}}
+{{.CheckTable -}}
+{{.TargetTable -}}
+{{.ConfigLink -}}
+{{.Cost -}}
+{{.Meta -}}
+{{end -}}
+{{end -}}

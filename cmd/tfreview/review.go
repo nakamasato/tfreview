@@ -115,13 +115,17 @@ func newReviewCmd() *cobra.Command {
 				ConfigPath: configPathForLink(configPath), Model: provider.Model(), Provider: cfg.LLM.LightCheck.Provider, Pricing: llm.PricingFor(cfg.LLM.LightCheck.Provider, cfg.LLM.Pricing), DeepModel: cfg.LLM.DeepCheck.Model, DeepEnabled: cfg.LLM.DeepCheck.Provider != "", DeepPricing: llm.PricingFor(cfg.LLM.DeepCheck.Provider, nil), JevHitThreshold: cfg.LLM.Jev.HitThreshold, JevMissThreshold: cfg.LLM.Jev.MissThreshold,
 			})
 
+			comment, err := render.RenderComment(result, cfg.Comment.Template)
+			if err != nil {
+				return &exitError{code: 2, msg: err.Error()}
+			}
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
 			}
-			if err := result.Save(filepath.Join(outDir, "result.json")); err != nil {
+			if err := render.SaveResult(result, filepath.Join(outDir, "result.json")); err != nil {
 				return err
 			}
-			if err := os.WriteFile(filepath.Join(outDir, "comment.md"), []byte(render.Comment(result)), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(outDir, "comment.md"), []byte(comment), 0o644); err != nil {
 				return err
 			}
 			if err := os.WriteFile(filepath.Join(outDir, "label.txt"), []byte(result.Label+"\n"), 0o644); err != nil {
@@ -144,7 +148,7 @@ func newReviewCmd() *cobra.Command {
 			switch output {
 			case "":
 			case "comment":
-				cmd.Println(render.Comment(result))
+				cmd.Println(comment)
 			case "json":
 				formatted, err := json.MarshalIndent(result, "", "  ")
 				if err != nil {

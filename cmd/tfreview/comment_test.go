@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +40,7 @@ func writeResult(t *testing.T) string {
 	t.Helper()
 	r := &render.Result{Score: "high", Label: "tfreview:high", Language: "en", HeadSHA: "abc", JudgedAt: "2026-09-02T00:00:00Z"}
 	p := filepath.Join(t.TempDir(), "result.json")
-	require.NoError(t, r.Save(p))
+	require.NoError(t, render.SaveResult(r, p))
 	return p
 }
 
@@ -274,7 +275,7 @@ func zipBytes(t *testing.T, files map[string]string) []byte {
 func TestCommentApproveOnlyWhenClear(t *testing.T) {
 	save := func(r *render.Result) string {
 		p := filepath.Join(t.TempDir(), "result.json")
-		require.NoError(t, r.Save(p))
+		require.NoError(t, render.SaveResult(r, p))
 		return p
 	}
 	stub := func() *[]string {
@@ -306,4 +307,46 @@ func TestCommentApproveOnlyWhenClear(t *testing.T) {
 	paths = stub()
 	require.NoError(t, run(t, "comment", "--result", writeResult(t), "--pr", "7", "--repo", "o/r", "--approve"))
 	require.NotContains(t, *paths, "POST /repos/o/r/pulls/7/reviews")
+}
+
+func TestCommentUsesConfigTemplates(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, ".tfreview.yaml")
+	require.NoError(t, os.WriteFile(cfg, []byte("comment:\n  template_file: c.tmpl\n  approve_template_file: a.tmpl\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "c.tmpl"), []byte("custom comment, risk {{.Score}}"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.tmpl"), []byte("custom approval for {{.HeadSHA}}"), 0o600))
+
+	clear := &render.Result{Score: "none", Label: "tfreview:none", Language: "en", HeadSHA: "abc", JudgedAt: "2026-09-02T00:00:00Z"}
+	p := filepath.Join(t.TempDir(), "result.json")
+	require.NoError(t, render.SaveResult(clear, p))
+
+	bodies := map[string]string{}
+	stubGitHub(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		var req map[string]any
+		_ = json.Unmarshal(raw, &req)
+		bodies[r.URL.Path], _ = req["body"].(string)
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{}`))
+	})
+	require.NoError(t, run(t, "comment", "--result", p, "--pr", "7", "--repo", "o/r", "--config", cfg, "--approve"))
+	require.Contains(t, bodies["/repos/o/r/issues/7/comments"], "custom comment, risk none")
+	require.Contains(t, bodies["/repos/o/r/issues/7/comments"], render.Begin)
+	require.Contains(t, bodies["/repos/o/r/pulls/7/reviews"], "custom approval for abc")
+}
+
+func TestCommentFailsOnBrokenTemplateBeforePosting(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, ".tfreview.yaml")
+	require.NoError(t, os.WriteFile(cfg, []byte("comment:\n  template_file: c.tmpl\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "c.tmpl"), []byte("{{.Nope}}"), 0o600))
+
+	paths := stubGitHub(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) })
+	err := run(t, "comment", "--result", writeResult(t), "--pr", "7", "--repo", "o/r", "--config", cfg)
+	require.Equal(t, 2, exitCode(err))
+	require.Empty(t, *paths)
 }

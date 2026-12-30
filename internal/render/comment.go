@@ -7,7 +7,6 @@ import (
 
 	"github.com/nakamasato/tfreview/internal/llm"
 	"github.com/nakamasato/tfreview/internal/model"
-	"github.com/nakamasato/tfreview/internal/plan"
 )
 
 const (
@@ -17,134 +16,11 @@ const (
 
 var severityEmoji = map[model.Severity]string{model.SeverityNone: "🟢", model.SeverityMedium: "🟡", model.SeverityHigh: "🔴", model.SeverityCritical: "🔴"}
 
-// ApproveBody is the text of the approving review. It states what was actually
-// evaluated, so a reader of the PR timeline can tell a real pass from an empty one.
-func ApproveBody(r *Result) string {
-	if r.NoChanges {
-		return "🟢 tfreview: no risk found\n\nNo changes in any target, so nothing needed review."
-	}
-	checks := 0
-	for _, c := range r.Categories {
-		checks += len(c.Checks)
-	}
-	var sum plan.Counts
-	for _, tr := range r.Targets {
-		sum.Add += tr.Counts.Add
-		sum.Change += tr.Counts.Change
-		sum.Destroy += tr.Counts.Destroy
-		sum.Replace += tr.Counts.Replace
-		sum.Import += tr.Counts.Import
-	}
-	var changes []string
-	for _, p := range []struct {
-		n     int
-		label string
-	}{{sum.Add, "add"}, {sum.Change, "change"}, {sum.Destroy, "destroy"}, {sum.Replace, "replace"}, {sum.Import, "import"}} {
-		if p.n > 0 {
-			changes = append(changes, fmt.Sprintf("%d to %s", p.n, p.label))
-		}
-	}
-	return fmt.Sprintf("🟢 tfreview: no risk found\n\n%s across %s (%s) matched no risk criteria. Details are in the tfreview comment.",
-		plural(checks, "check"), plural(len(r.Targets), "target"), strings.Join(changes, ", "))
-}
-
 func plural(n int, noun string) string {
 	if n == 1 {
 		return fmt.Sprintf("1 %s", noun)
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
-}
-
-func Comment(r *Result) string {
-	s := t(r.Language)
-	var b strings.Builder
-
-	// The heading conveys risk level through text alone. The badges (shields.io)
-	// are an external service, so the heading duplicates that info to survive an outage.
-	switch {
-	case r.Incomplete:
-		suffix := ""
-		if len(r.Unevaluated) > 0 {
-			suffix = " (" + strings.Join(r.Unevaluated, ", ") + ")"
-		}
-		fmt.Fprintf(&b, "## 🔵 Risk: %s%s\n\n", s.Incomplete, suffix)
-	case r.Score == model.SeverityNone:
-		b.WriteString("## 🟢 Risk: none\n\n")
-	default:
-		fmt.Fprintf(&b, "## %s Risk: %s\n\n", severityEmoji[r.Score], r.Score)
-	}
-
-	if r.NoPlans {
-		b.WriteString(s.NoPlans + "\n\n")
-		writeMeta(&b, r)
-		return wrap(b.String())
-	}
-
-	writeBadges(&b, r)
-
-	if r.NoChanges {
-		b.WriteString(s.NoChanges + "\n\n")
-		writeTargets(&b, r, s)
-		writeMeta(&b, r)
-		return wrap(b.String())
-	}
-
-	fmt.Fprintf(&b, "| %s | %s | %s |\n| --- | --- | --- |\n", s.Category, s.Risk, s.Hits)
-	for _, c := range r.Categories {
-		fmt.Fprintf(&b, "| %s | %s %s | %d/%d |\n", c.Title, severityEmoji[c.Score], c.Score, c.Hits, c.Total)
-	}
-	b.WriteString("\n")
-
-	if len(r.PrimaryChecks) > 0 || len(r.DeepChecks) > 0 || r.DeepEnabled {
-		fmt.Fprintf(&b, "<details><summary>Light Review (%s)</summary>\n\n", r.Provider)
-		if r.Provider == "jev" {
-			fmt.Fprintf(&b, "score ≤ %.2f = likely safe · score ≥ %.2f = likely risk · middle scores need review.\n\n", r.JevMissThreshold, r.JevHitThreshold)
-			writeJevMatrix(&b, r.PrimaryChecks, r.JevMissThreshold, r.JevHitThreshold)
-		}
-		writePhaseChecks(&b, r.PrimaryChecks)
-		b.WriteString("</details>\n\n")
-		if r.DeepEnabled || r.DeepUsage.Calls > 0 {
-			b.WriteString("<details><summary>Deep Review (Claude)</summary>\n\n")
-			if len(r.DeepChecks) == 0 {
-				b.WriteString(phase2NotRunReason(r) + "\n\n")
-			} else {
-				writePhaseChecks(&b, r.DeepChecks)
-			}
-			b.WriteString("</details>\n\n")
-		}
-	}
-
-	fmt.Fprintf(&b, "<details><summary>%s</summary>\n\n| %s | %s | %s | %s |\n| --- | --- | --- | --- |\n", s.Checks, s.Check, s.Level, s.Verdict, s.Reason)
-	for _, c := range r.Categories {
-		for _, ck := range c.Checks {
-			icon := "🤖"
-			if ck.Source == model.SourceRule {
-				icon = "🔧"
-			}
-			fmt.Fprintf(&b, "| %s | %s | %s %s | %s |\n", ck.ID, ck.Level, icon, ck.Verdict, cell(ck.Reason))
-		}
-	}
-	b.WriteString("\n</details>\n\n")
-
-	writeTargets(&b, r, s)
-
-	if r.ConfigPath != "" {
-		if r.Repo != "" {
-			fmt.Fprintf(&b, "%s: [`%s`](https://github.com/%s/blob/%s/%s)\n\n", s.Criteria, r.ConfigPath, r.Repo, r.HeadSHA, r.ConfigPath)
-		} else {
-			fmt.Fprintf(&b, "%s: `%s`\n\n", s.Criteria, r.ConfigPath)
-		}
-	}
-	if r.Usage.Calls > 0 {
-		fmt.Fprintf(&b, "<sub>**total cost**: $%.4f</sub>\n<sub>%s</sub>\n", r.CostUSD, usageLine(r.Model, r.Usage, s, r.CostUSD-r.DeepCostUSD))
-		if r.DeepUsage.Calls > 0 {
-			fmt.Fprintf(&b, "<sub>%s</sub>\n", usageLine(r.DeepModel, r.DeepUsage, s, r.DeepCostUSD))
-		} else if r.DeepEnabled {
-			fmt.Fprintf(&b, "<sub>**%s**: not called · 0 tokens · ≈ $0.0000</sub>\n", r.DeepModel)
-		}
-	}
-	writeMeta(&b, r)
-	return wrap(b.String())
 }
 
 func writePhaseChecks(b *strings.Builder, checks []PhaseCheck) {

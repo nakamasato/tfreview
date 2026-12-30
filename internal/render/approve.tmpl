@@ -1,0 +1,7 @@
+🟢 tfreview: no risk found
+
+{{if .NoChanges -}}
+No changes in any target, so nothing needed review.
+{{- else -}}
+{{plural .CheckCount "check"}} across {{plural (len .Targets) "target"}}{{with .Changes}} ({{.}}){{end}} matched no risk criteria. Details are in the tfreview comment.
+{{- end}}
