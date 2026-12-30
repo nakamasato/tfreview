@@ -57,18 +57,6 @@ or install with Go:
 go install github.com/nakamasato/tfreview/cmd/tfreview@latest
 ```
 
-### Claude Code plugin
-
-The `refine-rules` skill is distributed as a Claude Code plugin:
-
-```
-/plugin marketplace add nakamasato/tfreview
-/plugin install tfreview@tfreview
-```
-
-Then run `/tfreview:refine-rules` in a repository that uses tfreview to extend
-and improve its `.tfreview.yaml`.
-
 ## Quick start
 
 Create a Terraform plan JSON, reduce it, and review it locally:
@@ -82,6 +70,23 @@ tfreview review --plan default.json
 To review pull requests in CI, add the
 [GitHub Action](https://github.com/nakamasato/tfreview) to a workflow and
 provide an LLM API key. The action can also fail a check at a chosen severity.
+
+### Update .tfreview.yaml with Claude skill
+
+The `refine-rules` skill reads a repository's failed applies, reverts, and
+fix-up PRs and turns them into checkpoints in `.tfreview.yaml`. Run it in a
+repository that already uses tfreview, and again as new incidents accumulate, to
+keep improving its rules. It reports what it found and asks for approval before
+it writes the file.
+
+Install it as a Claude Code plugin:
+
+```
+/plugin marketplace add nakamasato/tfreview
+/plugin install tfreview@tfreview
+```
+
+Then run `/tfreview:refine-rules` in the repository.
 
 ## Docs
 
