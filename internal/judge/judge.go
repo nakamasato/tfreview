@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/nakamasato/tfreview/internal/config"
 	"github.com/nakamasato/tfreview/internal/llm"
@@ -21,7 +22,10 @@ type Input struct {
 	Provider llm.Provider
 	// Deep takes a second look at the checks Provider left undecided. Nil skips it,
 	// and those checks stay unverifiable.
-	Deep    llm.Provider
+	Deep llm.Provider
+	// Reader judges the checks with context files when Provider only scores and so cannot
+	// weigh a change against a document. Nil means Provider reads the files itself.
+	Reader  llm.Provider
 	Prev    *state.State
 	HeadSHA string
 }
@@ -91,9 +95,13 @@ func Run(ctx context.Context, in Input) (*Output, error) {
 		ruleDecided[ck.ID] = true
 	}
 
-	var llmChecks []model.Check
+	var llmChecks, readerChecks []model.Check
 	for _, ck := range checks {
-		if !ruleDecided[ck.ID] && ck.Instructions != "" {
+		switch {
+		case ruleDecided[ck.ID] || ck.Instructions == "":
+		case in.Reader != nil && len(ck.Context) > 0:
+			readerChecks = append(readerChecks, ck)
+		default:
 			llmChecks = append(llmChecks, ck)
 		}
 	}
@@ -108,21 +116,29 @@ func Run(ctx context.Context, in Input) (*Output, error) {
 			out.Targets[i].Reused = true
 			vs = cached
 			ts := in.Prev.Targets[p.Target]
-			// State written before phases were persisted has none; its merged verdicts
+			// State written before phases were persisted has neither; its merged verdicts
 			// are the closest thing to the primary pass.
 			primaryVs, deepVs = ts.Primary, ts.Deep
-			if primaryVs == nil {
+			if primaryVs == nil && deepVs == nil {
 				primaryVs = cached
 			}
-		} else if len(llmChecks) > 0 {
-			var usage llm.Usage
-			vs, usage = judgeTarget(ctx, in.Provider, llm.Request{Plan: p, Checks: llmChecks, Language: cfg.Language})
-			out.Usage.Add(usage)
-			primaryVs = vs
-			if in.Deep != nil {
-				var deepUsage llm.Usage
-				vs, deepVs, deepUsage = deepen(ctx, in.Deep, p, llmChecks, vs, cfg.Language)
-				out.DeepUsage.Add(deepUsage)
+		} else {
+			if len(llmChecks) > 0 {
+				var usage llm.Usage
+				vs, usage = judgeTarget(ctx, in.Provider, llm.Request{Plan: p, Checks: llmChecks, Language: cfg.Language})
+				out.Usage.Add(usage)
+				primaryVs = vs
+				if in.Deep != nil {
+					var deepUsage llm.Usage
+					vs, deepVs, deepUsage = deepen(ctx, in.Deep, p, llmChecks, vs, cfg.Language)
+					out.DeepUsage.Add(deepUsage)
+				}
+			}
+			if len(readerChecks) > 0 {
+				read, usage := judgeTarget(ctx, in.Reader, llm.Request{Plan: p, Checks: readerChecks, Language: cfg.Language})
+				out.DeepUsage.Add(usage)
+				vs = slices.Concat(vs, read)
+				deepVs = slices.Concat(deepVs, read)
 			}
 		}
 		for _, v := range primaryVs {

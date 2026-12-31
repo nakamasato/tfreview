@@ -322,3 +322,43 @@ func TestRunReusedTargetKeepsPhaseVerdicts(t *testing.T) {
 	require.Equal(t, model.VerdictUnverifiable, run2.PhaseVerdicts["primary"]["delete-or-replace"].Kind)
 	require.Equal(t, model.VerdictHit, run2.PhaseVerdicts["deep"]["delete-or-replace"].Kind)
 }
+
+func TestRunSendsContextChecksToTheReader(t *testing.T) {
+	c := runCfgParsed(t)
+	for i := range c.Aspects {
+		for j := range c.Aspects[i].Checks {
+			if ck := &c.Aspects[i].Checks[j]; ck.ID == "sg-open" {
+				ck.Context = []model.ContextFile{{Path: "rules.md", Body: "rule one"}}
+			}
+		}
+	}
+	scorer := &mock.Provider{Answers: map[string][]llm.Answer{"prd": {{CheckID: "delete-or-replace", Kind: model.VerdictMiss, Reason: "nothing"}}}}
+	reader := &recorder{answers: map[string]llm.Answer{"sg-open": {CheckID: "sg-open", Kind: model.VerdictHit, Reason: "breaks rule one"}}}
+
+	out, err := Run(context.Background(), Input{Config: c, Plans: deletePlan(), Provider: scorer, Reader: reader, HeadSHA: "h"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"delete-or-replace"}, checkIDs(scorer.Calls[0].Checks))
+	require.Equal(t, []string{"sg-open"}, checkIDs(reader.got.Checks))
+	require.Equal(t, "breaks rule one", out.Verdicts["sg-open"].Reason)
+	require.Equal(t, 7, int(out.DeepUsage.InputTokens))
+
+	// No answer from the reader must leave the check unevaluated, never clear.
+	out, err = Run(context.Background(), Input{Config: c, Plans: deletePlan(), Provider: scorer, Reader: &recorder{}, HeadSHA: "h"})
+	require.NoError(t, err)
+	require.True(t, IsIncomplete(out.Verdicts, out.Unevaluated))
+}
+
+func TestRunReusedTargetKeepsReaderVerdictsOutOfThePrimaryPhase(t *testing.T) {
+	c, err := config.Parse([]byte("aspects: [{id: d, title: D, checks: [{id: rules, severity: high, instructions: breaks a rule}]}]"))
+	require.NoError(t, err)
+	c.Aspects[0].Checks[0].Context = []model.ContextFile{{Path: "rules.md", Body: "rule one"}}
+	reader := &recorder{answers: map[string]llm.Answer{"rules": {CheckID: "rules", Kind: model.VerdictHit, Reason: "breaks rule one"}}}
+	in := Input{Config: c, Plans: deletePlan(), Provider: &mock.Provider{}, Reader: reader, HeadSHA: "h"}
+	run1, err := Run(context.Background(), in)
+	require.NoError(t, err)
+	in.Prev = run1.State
+	run2, err := Run(context.Background(), in)
+	require.NoError(t, err)
+	require.Equal(t, 1, reader.calls)
+	require.Equal(t, run1.PhaseVerdicts, run2.PhaseVerdicts)
+}

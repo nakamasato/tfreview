@@ -125,6 +125,13 @@ type Check struct {
 	Instructions string
 	Criteria     *Criteria
 	Requires     []string
+	// Context holds the documents the proposition refers to, such as written design rules.
+	Context []ContextFile
+}
+
+type ContextFile struct {
+	Path string
+	Body string
 }
 
 // Prose renders the check for a judge that answers in prose rather than scoring. The

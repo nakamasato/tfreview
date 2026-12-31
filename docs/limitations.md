@@ -19,8 +19,8 @@ model. The evaluation prints disagreements, accuracy, token counts, and cost.
 
 - Only information in the Terraform plan is reviewed. Workflow files,
   CODEOWNERS, and changes such as removing `prevent_destroy` are not visible.
-- Configuration is loaded from the pull request branch, so tfreview is a
-  review aid rather than protection against a malicious insider.
+- Configuration and its context files are loaded from the pull request branch,
+  so tfreview is a review aid rather than protection against a malicious insider.
 - LLM verdicts can be wrong. Deterministic verdicts are based on the configured
   rules.
 - `extract` removes the values Terraform marked `sensitive`, including those

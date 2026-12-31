@@ -111,6 +111,42 @@ For `jev`, scores at or above `hit_threshold` are hits and scores at or below
 `miss_threshold` are misses. Scores in between are `unverifiable`. These
 thresholds are starting points, not calibrated recommendations.
 
+## Judging against your own documents
+
+`context_files` gives a judged check the documents its proposition refers to,
+such as written design rules:
+
+```yaml
+aspects:
+  - id: design
+    title: Design rules
+    checks:
+      - id: design-rules
+        severity: high
+        context_files: [docs/design-rules.md]
+        instructions: The change breaks a rule written in docs/design-rules.md.
+        criteria:
+          true: a changed resource breaks a rule, and none of its exceptions apply
+          false: no changed resource breaks a rule, or an exception applies
+```
+
+The judge compares the plan with the rules and names the broken one in its
+reason. The documents are rules, not evidence: a rule about something the plan
+does not show cannot be checked.
+
+- Paths are relative to the configuration file and must stay inside its
+  directory. Only regular `.md` files up to 64 KiB each are accepted. An
+  absolute path, `..`, a symlink, or a missing file is a configuration error.
+- The content is sent to the LLM provider, and editing a document re-judges
+  every target.
+- Jev only returns scores, so with `light_check.provider: jev` these checks skip
+  it and go straight to the `deep_check` model, one call per target. Leaving
+  `deep_check.provider` unset is then a configuration error.
+
+Write each rule so that the plan can settle it, and list existing exceptions.
+The plan shows the whole value of a changed attribute, so a long-standing
+exception that is not listed is reported on every change to that resource.
+
 ## Built-in checks and examples
 
 The provider-neutral built-ins are used when no `aspects` are configured:
