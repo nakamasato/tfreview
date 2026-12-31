@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.8](https://github.com/nakamasato/tfreview/compare/v0.2.7...v0.2.8) (2026-12-31)
+
+
+### Features
+
+* judge checks against the repository's own documents with context_files ([#45](https://github.com/nakamasato/tfreview/issues/45)) ([441b14a](https://github.com/nakamasato/tfreview/commit/441b14ac6211964028a8eb34b52c5d58b7a4342a))
+
 ## [0.2.7](https://github.com/nakamasato/tfreview/compare/v0.2.6...v0.2.7) (2026-12-30)
 
 
