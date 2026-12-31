@@ -92,8 +92,9 @@ type rawCheck struct {
 	// A map rather than a struct because YAML reads a bare `true:` as a boolean key,
 	// which no struct field can be named after. Decoding into a string-keyed map
 	// accepts both `true:` and `"true":`.
-	Criteria map[string]string `yaml:"criteria"`
-	Requires []string          `yaml:"requires"`
+	Criteria     map[string]string `yaml:"criteria"`
+	Requires     []string          `yaml:"requires"`
+	ContextFiles []string          `yaml:"context_files"`
 }
 
 type rawAspect struct {
@@ -132,10 +133,81 @@ func Load(path string) (*Config, error) {
 	if err := c.loadTemplates(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
+	if err := c.loadContextFiles(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 
-const maxTemplateBytes = 64 << 10
+const (
+	maxTemplateBytes = 64 << 10
+	maxContextBytes  = 64 << 10
+)
+
+// readRegular reads name inside root. Lstat does not follow the last component, so a
+// symlink that points at another workspace file is refused rather than followed.
+func readRegular(root *os.Root, key, name string, limit int64) (string, error) {
+	if fi, err := root.Lstat(name); err != nil {
+		return "", errorf("%s: %v", key, err)
+	} else if !fi.Mode().IsRegular() {
+		return "", errorf("%s: %q must be a regular file, not a symlink or directory", key, name)
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return "", errorf("%s: %v", key, err)
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return "", errorf("%s: %v", key, err)
+	}
+	if int64(len(b)) > limit {
+		return "", errorf("%s: %s is larger than %d bytes", key, name, limit)
+	}
+	return string(b), nil
+}
+
+// loadContextFiles fills in the documents the checks are judged against and mixes them
+// into the digest: a rule edited in one of them has to invalidate verdicts reused from
+// state, exactly as an edit to the config does.
+func (c *Config) loadContextFiles(dir string) error {
+	var root *os.Root
+	bodies := map[string]string{}
+	for i := range c.Aspects {
+		for j := range c.Aspects[i].Checks {
+			ck := &c.Aspects[i].Checks[j]
+			for k := range ck.Context {
+				name := ck.Context[k].Path
+				if _, ok := bodies[name]; !ok {
+					if root == nil {
+						r, err := os.OpenRoot(dir)
+						if err != nil {
+							return errorf("context_files: %v", err)
+						}
+						defer func() { _ = r.Close() }()
+						root = r
+					}
+					body, err := readRegular(root, fmt.Sprintf("check %q: context_files", ck.ID), name, maxContextBytes)
+					if err != nil {
+						return err
+					}
+					bodies[name] = body
+				}
+				ck.Context[k].Body = bodies[name]
+			}
+		}
+	}
+	if len(bodies) == 0 {
+		return nil
+	}
+	h := sha256.New()
+	_, _ = io.WriteString(h, c.Digest)
+	for _, name := range slices.Sorted(maps.Keys(bodies)) {
+		_, _ = fmt.Fprintf(h, "\x00%s\x00%d\x00%s", name, len(bodies[name]), bodies[name])
+	}
+	c.Digest = "sha256:" + hex.EncodeToString(h.Sum(nil))
+	return nil
+}
 
 // loadTemplates reads the template files through an os.Root, so neither "..", an
 // absolute path nor a symlink can reach a file outside the config's directory.
@@ -156,26 +228,11 @@ func (c *Config) loadTemplates(dir string) error {
 		if name == "" {
 			return nil
 		}
-		// Lstat does not follow the last component, so a .tmpl symlink that points
-		// at another workspace file is refused rather than followed.
-		if fi, err := root.Lstat(name); err != nil {
-			return errorf("%s: %v", key, err)
-		} else if !fi.Mode().IsRegular() {
-			return errorf("%s: %q must be a regular file, not a symlink or directory", key, name)
-		}
-		f, err := root.Open(name)
+		b, err := readRegular(root, key, name, maxTemplateBytes)
 		if err != nil {
-			return errorf("%s: %v", key, err)
+			return err
 		}
-		defer func() { _ = f.Close() }()
-		b, err := io.ReadAll(io.LimitReader(f, maxTemplateBytes+1))
-		if err != nil {
-			return errorf("%s: %v", key, err)
-		}
-		if len(b) > maxTemplateBytes {
-			return errorf("%s: %s is larger than %d bytes", key, name, maxTemplateBytes)
-		}
-		*dst = string(b)
+		*dst = b
 		return nil
 	}
 	if err := read("comment.template_file", c.Comment.TemplateFile, &c.Comment.Template); err != nil {
@@ -403,6 +460,16 @@ func convertCheck(r rawCheck) (model.Check, error) {
 		return model.Check{}, errorf("check %q: unknown verdict_on_match %q (hit|ask|unverifiable)", r.ID, r.VerdictOnMatch)
 	}
 	judged := r.Instructions != ""
+	if len(r.ContextFiles) > 0 && !judged {
+		return model.Check{}, errorf("check %q: context_files needs instructions", r.ID)
+	}
+	for _, f := range r.ContextFiles {
+		// The workspace also holds files the job generated (a plan JSON, credentials),
+		// and whatever is read here is sent to the LLM, so only documents are accepted.
+		if !filepath.IsLocal(f) || filepath.Ext(f) != ".md" {
+			return model.Check{}, errorf("check %q: context_files: %q must be a relative path to a .md file inside the config file's directory", r.ID, f)
+		}
+	}
 	if len(r.Criteria) > 0 && !judged {
 		return model.Check{}, errorf("check %q: criteria bounds instructions, so it needs instructions", r.ID)
 	}
@@ -426,6 +493,9 @@ func convertCheck(r rawCheck) (model.Check, error) {
 	ck := model.Check{
 		ID: r.ID, Severity: severity, Match: m, OnMatch: on,
 		Instructions: r.Instructions, Requires: r.Requires,
+	}
+	for _, f := range r.ContextFiles {
+		ck.Context = append(ck.Context, model.ContextFile{Path: f})
 	}
 	if len(r.Criteria) > 0 {
 		ck.Criteria = &model.Criteria{True: r.Criteria["true"], False: r.Criteria["false"]}

@@ -19,10 +19,13 @@ const timeout = 15 * time.Minute
 
 // `claude -p` has no tool_choice, so the tool contract in BuildSystem is replaced by a
 // plain-JSON contract of the same shape, which lets anthropic.ParseAnswers stay shared.
+// The reason comes before the verdict because the model writes in order: with the verdict
+// first it commits to an answer and can then argue its way to the opposite one.
 const jsonOnly = `
 You have no tools available. Ignore the instruction to use the report_verdicts tool.
 Output ONLY a raw JSON object, with no prose and no code fences:
-{"verdicts":[{"check_id":"...","verdict":"hit|miss|unverifiable","reason":"..."}]}
+{"verdicts":[{"check_id":"...","reason":"...","verdict":"hit|miss|unverifiable"}]}
+Write the reason first; the verdict must be the one the reason arrives at.
 `
 
 type Options struct {

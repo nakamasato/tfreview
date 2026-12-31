@@ -18,8 +18,10 @@ flowchart LR
     sev --> out["one comment<br/>+ one tfreview:* label"]
 ```
 
-Only the plan is read, and `before` values never leave the runner. Details are
-in [How tfreview works](docs/how-it-works.md).
+The plan is the only evidence, and `before` values never leave the runner. A check
+can also be given [your own design rules](docs/configuration.md#judging-against-your-own-documents)
+to compare the plan against. Details are in
+[How tfreview works](docs/how-it-works.md).
 
 ## Why tfreview
 

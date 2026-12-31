@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/nakamasato/tfreview/internal/config"
 	"github.com/nakamasato/tfreview/internal/llm"
@@ -65,6 +67,19 @@ func newDeepProvider(cfg *config.Config) (llm.Provider, error) {
 		Checkpoints:   cfg.Checkpoints,
 		Scorer:        scorer,
 	}), nil
+}
+
+// newReader builds the judge for checks with context files, or nil when the light check
+// reads them itself. Jev answers with a score alone, so without a deep check such a check
+// would be scored as if its documents did not exist; that is refused rather than reported.
+func newReader(cfg *config.Config) (llm.Provider, error) {
+	if cfg.LLM.LightCheck.Provider != "jev" || !slices.ContainsFunc(cfg.Checks(), func(c model.Check) bool { return len(c.Context) > 0 }) {
+		return nil, nil
+	}
+	if cfg.LLM.DeepCheck.Provider == "" {
+		return nil, errors.New("context_files needs llm.deep_check.provider: anthropic when llm.light_check.provider is jev")
+	}
+	return anthropic.New(anthropic.Options{Model: cfg.LLM.DeepCheck.Model, MaxPlanChars: cfg.LLM.MaxPlanChars, MaxTokens: cfg.LLM.MaxTokens, APIKey: os.Getenv("ANTHROPIC_API_KEY")}), nil
 }
 
 // mock is for CLI end-to-end tests. Answers are read from the TFREVIEW_MOCK_ANSWERS JSON.
