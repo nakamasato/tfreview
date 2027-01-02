@@ -23,8 +23,14 @@ The tests below say "rule text", "type" and "sources"; read them through this ta
 Apply in order. The first one a rule fails decides the finding. A rule that fails none is a
 keep and gets no row in the report.
 
-1. **Stale type.** A type of the rule is not in the coverage map. Finding: drop the rule, or
-   drop the type from its list when others remain.
+1. **Stale type.** A type of the rule is not in the **unfiltered** coverage map: compare against
+   the map built for all roots, not the rows kept for a request that names types. Absence is not
+   proof, because the map follows only local module sources; a type planned only through a git
+   or registry module is missing from it. Before dropping, check that no root reaches the type
+   through a module source the map did not follow (the sources the coverage step lists as
+   skipped, and `grep -rn <type>` in the roots). If one might, keep the rule and mark it
+   **unverified**. Otherwise the finding is: drop the rule, or drop the type from its list when
+   others remain.
 2. **Not decidable.** The trigger its text asks about fails gate 3 or gate 4 of
    `extraction-criteria.md` (needs the previous value, a deleted resource's `after`, ordering
    between resources, or HCL structure without `requires: [diff]`). Finding: rewrite to ask
