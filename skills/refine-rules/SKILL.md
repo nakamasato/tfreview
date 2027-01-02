@@ -24,13 +24,16 @@ Every checkpoint must be answerable from these alone.
 Select what to read by signal and by coverage of managed resource types, not by PR count —
 `references/selection-strategy.md` has the details.
 
-1. **Build the coverage map**: `scripts/managed-types.sh <root-dir>...` over the root modules
-   CI plans. When the request names resource types, keep only those rows. Failures found on a
+1. **Build the coverage map**: `tfreview coverage <root-dir>...` over the root modules CI
+   plans. Module sources that are not local paths are listed on stderr and not followed: when
+   one points into this repository, run the command on that module directory too and add its
+   rows. When the request names resource types, keep only those rows. Failures found on a
    neighbouring type (the attachment or policy resource of a requested one) become cards under
    their own type, marked "neighbouring" in the report.
-2. **Rank PRs by signal**: `scripts/rank-prs.sh <owner/name>` — failed apply, reverts, fix-ups,
-   abandoned PRs, review threads, comment volume. Always pass `--repo <owner>/<name>` to `gh`.
-   A shell loop of `gh` calls can be refused or fail on TLS in a sandbox: put the loop in a
+2. **Rank PRs by signal**: `tfreview rank-prs --repo <owner>/<name>` — failed apply, reverts,
+   fix-ups, abandoned PRs, review threads, comment volume. It needs a `tfreview` that has
+   the command; `tfreview rank-prs --help` tells. Always pass `--repo <owner>/<name>` to `gh`. A
+   shell loop of `gh` calls can be refused or fail on TLS in a sandbox: put the loop in a
    script file and run it with `bash`.
 3. **Read per type until saturated**: the top-ranked PRs touching the type (each with the PR it
    fixes or reverts), then guards in the current code, then the provider resource page at the

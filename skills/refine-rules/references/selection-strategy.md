@@ -10,24 +10,28 @@ List the root modules CI plans (from the CI configuration: the directories its p
 in), then count what they manage:
 
 ```bash
-scripts/managed-types.sh <root-dir>...
+tfreview coverage <root-dir>...
 ```
 
 It follows local `module` sources from each root and ignores subdirectories no module calls
 and commented-out module blocks, so it lists what CI actually plans. Every type in its output
 gets a row in the coverage table (SKILL.md § Report). Types outside it fail gate 1.
 
+The count is the number of `resource` blocks in the text, not planned instances: a block with
+`for_each` or `count`, or a module called several times, counts once per declaration. Read
+"most declared first" as an ordering by declarations.
+
 ## 2. Rank PRs by signal
 
 ```bash
-scripts/rank-prs.sh <owner/name> [apply-check-regex] [max-prs]
+tfreview rank-prs --repo <owner/name> [--apply-check regex] [--max n]
 ```
 
 One GraphQL sweep over up to 1000 PRs. It scores each PR:
 
 | Signal | Score | Why it matters |
 | --- | --- | --- |
-| A check run matching `apply-check-regex` failed on the merge commit | +5 | The change reached apply and broke. Check runs outlive their logs |
+| A check run matching `--apply-check` failed on the merge commit | +5 | The change reached apply and broke. Check runs outlive their logs |
 | Title is a revert | +4 | Something was bad enough to undo |
 | Title is a fix-up (`fix`, `follow up`, `hotfix`, `#<n>`) | +2 | Points at the PR that needed fixing |
 | Closed without merging, with comments | +2 | Abandoned after something was found |

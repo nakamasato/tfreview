@@ -6,7 +6,7 @@ Status is alpha (breaking changes allowed until v1).
 
 ## Commands
 
-`extract` (reduce plan JSON) / `review` (judge) / `comment` (post to PR) / `fetch` (fetch a PR's plan)
+`extract` (reduce plan JSON) / `review` (judge) / `comment` (post to PR) / `fetch` (fetch a PR's plan) / `coverage` + `rank-prs` (history inputs for the `refine-rules` skill)
 
 ## Structure
 
