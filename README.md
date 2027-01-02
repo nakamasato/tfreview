@@ -41,7 +41,7 @@ in [How tfreview works](docs/how-it-works.md).
   together; the most dangerous target wins.
 - **Rules should come from past mistakes.** The `refine-rules` skill mines a
   repository's failed applies, reverts, and fix-up PRs and turns them into
-  checkpoints per resource type.
+  checkpoints per resource type, and audits the existing ones.
 
 `tfreview fetch --pr N` pulls the plan CI already produced, so you (or your AI
 agent) can get the same verdict from a laptop.
@@ -74,10 +74,12 @@ provide an LLM API key. The action can also fail a check at a chosen severity.
 ### Update .tfreview.yaml with Claude skill
 
 The `refine-rules` skill reads a repository's failed applies, reverts, and
-fix-up PRs and turns them into checkpoints in `.tfreview.yaml`. Run it in a
-repository that already uses tfreview, and again as new incidents accumulate, to
-keep improving its rules. It reports what it found and asks for approval before
-it writes the file.
+fix-up PRs and turns them into checkpoints in `.tfreview.yaml`. It also audits
+the rules already there and proposes rewriting, merging, or dropping the ones
+that are stale, undecidable from a plan, or contradicted by current provider
+docs. Run it in a repository that already uses tfreview, and again as new
+incidents accumulate, to keep improving its rules. It reports what it found and
+asks for approval before it writes the file.
 
 Install it as a Claude Code plugin:
 

@@ -29,4 +29,7 @@ For each new checkpoint:
 Keep ids stable. `state.json` and the PR comment key on them: renaming an id silently
 re-judges every target and loses its history. Change the guidance, not the id.
 
+Rewrites from the audit (`auditing-existing-rules.md`) follow the same rule: change the guidance,
+not the id. A merge keeps the older id.
+
 Ids must be unique across all checks and checkpoints; `config.Parse` fails on a collision.

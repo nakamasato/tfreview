@@ -1,13 +1,14 @@
 ---
 name: refine-rules
-description: Use when creating or extending a repository's .tfreview.yaml from its own Terraform history — failed applies, reverts, fix-up PRs, PR descriptions — or when asked to add tfreview checkpoints for a resource type.
+description: Use when creating, extending, or auditing a repository's .tfreview.yaml from its own Terraform history — failed applies, reverts, fix-up PRs, PR descriptions — or when asked to add tfreview checkpoints for a resource type or to review the existing ones.
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, WebFetch, WebSearch
 ---
 
 # refine-rules
 
 Turn what already went wrong (or was deliberately avoided) in a Terraform repository into
-`checkpoints_for_resource` entries that tfreview can judge from a plan.
+`checkpoints_for_resource` entries that tfreview can judge from a plan, and audit the entries
+the repository already has against the same standard.
 
 A checkpoint the plan cannot decide is worse than none: it returns `unverifiable` on every PR
 and teaches readers to ignore the comment. Most of this procedure exists to drop candidates.
@@ -45,10 +46,12 @@ Select what to read by signal and by coverage of managed resource types, not by 
    source contradicts the failure (the documented limit or default no longer holds for the
    provider version the repository pins) → drop the card. A doc that only shows the pattern in
    an example, without a reason, confirms the condition but not a mechanism.
-7. **Write the checkpoints** with `references/writing-checkpoints.md`.
-8. **Fold them into `.tfreview.yaml`** with `references/merging.md`.
-9. **Validate** (below).
-10. **Report and ask for approval** (below). Write the file only after approval.
+7. **Audit the existing rules** when a `.tfreview.yaml` exists, with
+   `references/auditing-existing-rules.md`. Each finding is a keep, rewrite, merge, or drop.
+8. **Write the checkpoints** with `references/writing-checkpoints.md`.
+9. **Fold them into `.tfreview.yaml`** with `references/merging.md`.
+10. **Validate** (below).
+11. **Report and ask for approval** (below). Write the file only after approval.
 
 ## Validate
 
@@ -60,8 +63,8 @@ TFREVIEW_ALLOW_MOCK=1 tfreview review --provider mock --config .tfreview.yaml \
   --plan /tmp/t.json --out-dir /tmp/tfreview-out
 ```
 
-Decidability — for each checkpoint whose source PR still has a plan artifact. `review` does
-not judge `checkpoints_for_resource` yet, so check the plan directly: the trigger the guidance
+Decidability — for each new or rewritten checkpoint whose source PR still has a plan artifact.
+`review` does not judge `checkpoints_for_resource` yet, so check the plan directly: the trigger the guidance
 asks about must be visible in the source PR's plan.
 
 ```bash
@@ -97,6 +100,12 @@ Show this before writing, then the YAML diff:
 Followed by:
 
 - the dropped cards: `card · gate that dropped it`;
+- the existing rules, one row per rule that is not a plain keep (see
+  `references/auditing-existing-rules.md`):
+
+| rule id | finding | action (rewrite / merge / drop) | evidence |
+| --- | --- | --- | --- |
+
 - proposed edits to generic checks (from gate 5), one line each;
 - the coverage table, one row per type in the coverage map:
 
@@ -105,8 +114,8 @@ Followed by:
 
 A type with no checkpoint is a result, not a gap, as long as its PRs and docs were read.
 
-When no card survives, report the table empty with the dropped cards, and write no YAML:
-a config with no checkpoints judges exactly like no config.
+When no card survives and no existing rule needs an edit, report the table empty with the
+dropped cards, and write no YAML: a config with no checkpoints judges exactly like no config.
 
 ## Common mistakes
 
@@ -118,4 +127,5 @@ a config with no checkpoints judges exactly like no config.
 | Guidance that explains the incident, the fix, or "in this repository…" | Guidance is the question the model answers about this plan |
 | Mechanism copied from the PR body into guidance | Confirm it in a primary source, or state only the condition |
 | Copying `aspects` from memory or from an old example | Copy from the installed version's `internal/config/default.yaml`, see `references/merging.md` |
+| Dropping an existing rule because no incident followed it | Drop only on a failed test in `references/auditing-existing-rules.md`, with its evidence |
 | "Validated" meaning the mock run exited 0 | Schema passing says nothing about whether a checkpoint can hit |
