@@ -18,9 +18,9 @@ import (
 const pageSize = 25
 
 const query = `
-query($owner: String!, $name: String!, $endCursor: String) {
+query($owner: String!, $name: String!, $first: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: 25, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+    pullRequests(first: $first, after: $endCursor, orderBy: {field: CREATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number title state
@@ -113,7 +113,7 @@ func Rank(ctx context.Context, c *github.Client, opt Options) ([]Row, error) {
 	var nodes []node
 	cursor := ""
 	for len(nodes) < opt.Max {
-		vars := map[string]any{"owner": owner, "name": name, "endCursor": nil}
+		vars := map[string]any{"owner": owner, "name": name, "first": pageSize, "endCursor": nil}
 		if cursor != "" {
 			vars["endCursor"] = cursor
 		}

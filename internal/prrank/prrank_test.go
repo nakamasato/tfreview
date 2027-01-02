@@ -51,7 +51,7 @@ func TestRank(t *testing.T) {
 			Variables map[string]any
 		}
 		require.NoError(t, json.Unmarshal(b, &in))
-		require.Contains(t, in.Query, "first: 25")
+		require.EqualValues(t, 25, in.Variables["first"])
 		require.Equal(t, "o", in.Variables["owner"])
 		cursors = append(cursors, in.Variables["endCursor"])
 		if in.Variables["endCursor"] == nil {

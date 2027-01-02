@@ -26,7 +26,9 @@ func newCoverageCmd() *cobra.Command {
 				cmd.PrintErrf("skipped non-local module source %q in %s\n", s.Source, s.Dir)
 			}
 			for _, r := range res.Rows {
-				fmt.Fprintf(cmd.OutOrStdout(), "%d\t%s\t%s\n", r.Count, r.Type, strings.Join(r.Roots, ","))
+				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%d\t%s\t%s\n", r.Count, r.Type, strings.Join(r.Roots, ",")); err != nil {
+					return err
+				}
 			}
 			return nil
 		},
@@ -65,9 +67,11 @@ func newRankPRsCmd() *cobra.Command {
 				if author == "" {
 					author = "-"
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%d\t%d\t%s\t%s\t%d\t%d\t%d\t%s\t%s\t%s\n",
+				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%d\t%d\t%s\t%s\t%d\t%d\t%d\t%s\t%s\t%s\n",
 					r.Score, r.Number, r.State, apply, r.Comments, r.Threads, r.Commits,
-					author, strings.ReplaceAll(r.Title, "\t", " "), strings.Join(r.TopDirs, ","))
+					author, strings.ReplaceAll(r.Title, "\t", " "), strings.Join(r.TopDirs, ",")); err != nil {
+					return err
+				}
 			}
 			return nil
 		},
