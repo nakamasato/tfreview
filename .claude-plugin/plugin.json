@@ -1,6 +1,6 @@
 {
   "name": "tfreview",
-  "description": "Mine a Terraform repository history (failed applies, reverts, fix-up PRs) into tfreview checkpoints for .tfreview.yaml.",
+  "description": "Mine a Terraform repository history (failed applies, reverts, fix-up PRs) into tfreview checkpoints for .tfreview.yaml, and audit the existing rules.",
   "author": {
     "name": "nakamasato"
   },

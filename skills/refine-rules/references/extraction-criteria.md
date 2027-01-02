@@ -29,9 +29,13 @@ Apply in order. The first gate a card fails drops it.
      value of an attribute), the card passes and the trigger is that attribute.
 4. **HCL structure** (`lifecycle`, `ignore_changes`, `depends_on`, `for_each` shape) passes only
    with `requires: [diff]`.
-5. **Not already covered** by a generic check in `aspects[].checks`. A generic check covers a
-   card when it would hit on the same trigger — for example any card whose trigger is only
-   `actions` containing delete is covered by `delete-or-replace`. A card passes when its trigger
+5. **Not already covered** by a generic check: one in the repository's `aspects[].checks`, or one
+   in the built-ins of the installed version (`internal/config/default.yaml`). A generic check
+   covers a card when it would hit on the same trigger — for example any card whose trigger is
+   only `actions` containing delete is covered by `resource-deletion`. When only a built-in
+   covers it because the repository's config omits it, the card is covered; list "built-in
+   `<id>` is absent from this config" under "Proposed edits to generic checks", since the
+   omission may be deliberate. A card passes when its trigger
    is narrower (a specific attribute or value). If a generic check needs widening (another
    resource type in `stateful-delete`, another guard attribute), list it under "Proposed edits
    to generic checks" in the report instead of writing a checkpoint.
