@@ -154,3 +154,5 @@ affect command execution.
 | `tfreview review --plan prod.json [--plan staging.json]` | Judge one or more reduced plans. |
 | `tfreview comment --result result.json --pr 123` | Update a pull request comment and label. |
 | `tfreview fetch --pr 123` | Download a plan artifact from a pull request workflow. |
+| `tfreview coverage ROOT...` | List the resource types the given root modules plan (used by the `refine-rules` skill). |
+| `tfreview rank-prs --repo owner/name` | Rank a repository's pull requests by review signal: failed applies, reverts, fix-ups (used by the `refine-rules` skill). |
